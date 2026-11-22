@@ -1,102 +1,117 @@
 ﻿using System;
 using System.Windows;
+using MySql.Data.MySqlClient;
 
 namespace Portalvideojuegos1
 {
     public partial class LoginWindow : Window
     {
-        // 1. Simulación de lista de usuarios en memoria (string[,])
-        private readonly string[,] usuarios = new string[,]
-        {
-            { "admin", "1234" },
-            { "uriel", "admin2026" },
-            { "gamer", "juego123" }
-        };
-
-        // Contadores para el control de intentos fallidos
-        private int intentosFallidos = 0;
-        private bool estaBloqueado = false;
-
         public LoginWindow()
         {
             InitializeComponent();
         }
 
-        // Evento del botón "Iniciar Sesión"
+        // Evento del botón "Iniciar Sesión" (TC 01, TC 03, TC 04, TC 07, TC 08, TC 09)
         private void BtnLogin_Click(object sender, RoutedEventArgs e)
         {
-            // TC05 y TC07: Verificación de bloqueo temporal
-            if (estaBloqueado)
-            {
-                MessageBox.Show("Se bloquea temporalmente el usuario", "Bloqueado", MessageBoxButton.OK, MessageBoxImage.Stop);
-                return;
-            }
-
             string user = txtUsuario.Text.Trim();
             string pass = txtPassword.Password;
 
-            // TC04: Campos vacíos
+            // TC 01: Campos vacíos
             if (string.IsNullOrWhiteSpace(user) || string.IsNullOrEmpty(pass))
             {
                 MessageBox.Show("Introduzca datos", "Aviso", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            bool usuarioExiste = false;
-            bool loginExitoso = false;
-
-            // Recorrido de la matriz en memoria
-            for (int i = 0; i < usuarios.GetLength(0); i++)
+            try
             {
-                if (usuarios[i, 0].Equals(user, StringComparison.OrdinalIgnoreCase))
+                using (MySqlConnection conn = DatabaseHelper.GetConnection())
                 {
-                    usuarioExiste = true;
-                    if (usuarios[i, 1] == pass)
+                    // Consulta SQL parametrizada (protege contra inyección SQL - TC 09)
+                    string query = "SELECT COUNT(*) FROM Usuarios WHERE nombre_usuario = @usuario AND password = @password";
+                    using (MySqlCommand cmd = new MySqlCommand(query, conn))
                     {
-                        loginExitoso = true;
+                        cmd.Parameters.AddWithValue("@usuario", user);
+                        cmd.Parameters.AddWithValue("@password", pass);
+
+                        int count = Convert.ToInt32(cmd.ExecuteScalar());
+
+                        if (count > 0)
+                        {
+                            // TC 03 y TC 07: Inicio de sesión exitoso -> Abrir Home (MainWindow)
+                            MainWindow principal = new MainWindow();
+                            principal.Show();
+                            this.Close();
+                        }
+                        else
+                        {
+                            // TC 04 y TC 09: Credenciales incorrectas o intento de inyección SQL
+                            MessageBox.Show("Usuario o contraseña incorrectos", "Error de acceso", MessageBoxButton.OK, MessageBoxImage.Error);
+                        }
                     }
-                    break;
                 }
             }
-
-            // TC03: El usuario no existe
-            if (!usuarioExiste)
+            catch (MySqlException ex)
             {
-                MessageBox.Show("El usuario introducido no existe", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                // TC 08: Base de datos no disponible (MySQL detenido o error de conexión)
+                MessageBox.Show("Error de conexión con la base de datos: " + ex.Message, "Error de conexión", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error inesperado: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        // Evento del botón "Nuevo usuario" / "Registrarse" (TC 05 y TC 06)
+        private void BtnRegistrar_Click(object sender, RoutedEventArgs e)
+        {
+            string user = txtUsuario.Text.Trim();
+            string pass = txtPassword.Password;
+
+            if (string.IsNullOrWhiteSpace(user) || string.IsNullOrEmpty(pass))
+            {
+                MessageBox.Show("Introduzca datos", "Aviso", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            // TC01: Login correcto -> Navegar al portal de videojuegos (MainWindow)
-            if (loginExitoso)
+            try
             {
-                intentosFallidos = 0;
-                MainWindow principal = new MainWindow();
-                principal.Show();
-                this.Close();
-            }
-            // TC02 y TC05: Contraseña incorrecta y acumulación de intentos
-            else
-            {
-                intentosFallidos++;
-                if (intentosFallidos >= 3)
+                using (MySqlConnection conn = DatabaseHelper.GetConnection())
                 {
-                    estaBloqueado = true;
-                    MessageBox.Show("Se bloquea temporalmente el usuario", "Bloqueado", MessageBoxButton.OK, MessageBoxImage.Stop);
+                    string query = "INSERT INTO Usuarios (nombre_usuario, password) VALUES (@usuario, @password)";
+                    using (MySqlCommand cmd = new MySqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@usuario", user);
+                        cmd.Parameters.AddWithValue("@password", pass);
+
+                        cmd.ExecuteNonQuery();
+
+                        // TC 05: Alta de nuevo usuario correcta
+                        MessageBox.Show("Usuario registrado correctamente.", "Alta de usuario", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }
+            }
+            catch (MySqlException ex)
+            {
+                // Código 1062 en MySQL = Entrada duplicada (clave UNIQUE violada)
+                if (ex.Number == 1062)
+                {
+                    // TC 06: Alta de usuario duplicado
+                    MessageBox.Show("El usuario ya existe", "Usuario duplicado", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
                 else
                 {
-                    MessageBox.Show("La contraseña introducida no es correcta", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show("Error de conexión con la base de datos: " + ex.Message, "Error de conexión", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error inesperado: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
-        // Evento del botón "Registrarse (Nuevo Usuario)"
-        private void BtnRegistrar_Click(object sender, RoutedEventArgs e)
-        {
-            MessageBox.Show("Funcionalidad de registro disponible próximamente.", "Registro", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-
-        // TC06: Evento del botón "Salir"
+        // Evento del botón "Salir" (TC 02)
         private void BtnSalir_Click(object sender, RoutedEventArgs e)
         {
             Application.Current.Shutdown();
