@@ -1,17 +1,13 @@
 ﻿using System;
 using System.Windows;
+using MySqlConnector;
+using Portalvideojuegos1.Datos;
 
 namespace Portalvideojuegos1
 {
     public partial class LoginWindow : Window
     {
-        // 1. Simulación de lista de usuarios en memoria (string[,])
-        private readonly string[,] usuarios = new string[,]
-        {
-            { "admin", "1234" },
-            { "uriel", "admin2026" },
-            { "gamer", "juego123" }
-        };
+        // Los usuarios ya no están en memoria: se comprueban contra la tabla Usuarios de MySQL.
 
         // Contadores para el control de intentos fallidos
         private int intentosFallidos = 0;
@@ -42,25 +38,23 @@ namespace Portalvideojuegos1
                 return;
             }
 
-            bool usuarioExiste = false;
-            bool loginExitoso = false;
-
-            // Recorrido de la matriz en memoria
-            for (int i = 0; i < usuarios.GetLength(0); i++)
+            // Consulta a la base de datos (tabla Usuarios)
+            ResultadoLogin resultado;
+            try
             {
-                if (usuarios[i, 0].Equals(user, StringComparison.OrdinalIgnoreCase))
-                {
-                    usuarioExiste = true;
-                    if (usuarios[i, 1] == pass)
-                    {
-                        loginExitoso = true;
-                    }
-                    break;
-                }
+                resultado = UsuarioRepositorio.ComprobarLogin(user, pass);
+            }
+            catch (MySqlException ex)
+            {
+                MessageBox.Show("No se puede conectar con la base de datos.\n¿Está MySQL arrancado en XAMPP?\n\n" + ex.Message,
+                    "Error de conexión", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
             }
 
+            bool loginExitoso = resultado == ResultadoLogin.Correcto;
+
             // TC03: El usuario no existe
-            if (!usuarioExiste)
+            if (resultado == ResultadoLogin.UsuarioNoExiste)
             {
                 MessageBox.Show("El usuario introducido no existe", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;

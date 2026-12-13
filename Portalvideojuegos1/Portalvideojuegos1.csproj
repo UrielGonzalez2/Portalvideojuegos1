@@ -9,15 +9,18 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Remove="juego1.jpg" />
-    <None Remove="juego2.jpg" />
-    <None Remove="juego3.jpg" />
+    <ProjectReference Include="..\Catalogo.Componentes\Catalogo.Componentes.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="juego1.jpg" />
-    <Resource Include="juego2.jpg" />
-    <Resource Include="juego3.jpg" />
+    <!-- Carátulas: se copian junto al .exe para poder añadir juegos nuevos sin recompilar -->
+    <None Remove="Caratulas\**" />
+    <Content Include="Caratulas\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MySqlConnector" Version="3.0.0" />
+    <PackageReference Include="System.Speech" Version="11.0.1" />
   </ItemGroup>
 
 </Project>
