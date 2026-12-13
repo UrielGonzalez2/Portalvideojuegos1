@@ -18,7 +18,7 @@ Aplicación WPF (.NET 10) con:
 
 Las carátulas se leen de la carpeta `Caratulas` (que se copia junto al .exe). Si un juego no tiene imagen, la tarjeta muestra una carátula genérica con su título.
 
-**Modo de pruebas:** `Portalvideojuegos1.exe --simular-voz <carpeta>` dice con voz sintetizada cada frase que se escriba en `<carpeta>\frase.txt` y envía ese audio al reconocedor en lugar del micrófono. Se ha usado para las evidencias automatizadas.
+**Modo de pruebas:** `Portalvideojuegos1.exe --simular-voz <carpeta>` dice con voz sintetizada cada frase que se escriba en `<carpeta>\frase.txt` y envía ese audio al reconocedor en lugar del micrófono.
 
 ## Evidencias
 
